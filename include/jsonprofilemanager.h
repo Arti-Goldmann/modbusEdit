@@ -28,7 +28,8 @@ public:
     } TProfileResult;
 
     // Основные операции с профилями
-    std::optional<TProfileResult> readProfileFormPath(const QString& profilePath); // загрузка
+    // rememberDirectory = false - не запоминать директорию в настройках (режим командной строки)
+    std::optional<TProfileResult> readProfileFormPath(const QString& profilePath, bool rememberDirectory = true); // загрузка
     std::optional<TProfileResult> readProfile() {return readProfileFormPath(currentProfilePath);}; // загрузка
     bool saveProfile(QTableWidget* tableData, QTableWidget* tableBaseValues);   // Сохранить в текущий файл
     bool saveProfileAs(QTableWidget* tableData, QTableWidget* tableBaseValues); // Сохранить как...

@@ -2,7 +2,7 @@
 
 JsonProfileManager::JsonProfileManager(QWidget* parent) : parent(parent) {}
 
-std::optional<JsonProfileManager::TProfileResult> JsonProfileManager::readProfileFormPath(const QString& profilePath) {
+std::optional<JsonProfileManager::TProfileResult> JsonProfileManager::readProfileFormPath(const QString& profilePath, bool rememberDirectory) {
     lastError.clear();
 
     if (profilePath.isEmpty()) {
@@ -13,7 +13,9 @@ std::optional<JsonProfileManager::TProfileResult> JsonProfileManager::readProfil
     // Нашли файл
     currentProfilePath = profilePath;
     // Сохранить директорию для следующего раза
-    saveLastDirectory(currentProfilePath);
+    if (rememberDirectory) {
+        saveLastDirectory(currentProfilePath);
+    }
 
     auto dataOpt = readJsonArr(profilePath, Constants::JsonKeys::Data::ARRAY_NAME);
     if(!dataOpt.has_value()) {

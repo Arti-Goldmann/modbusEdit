@@ -57,6 +57,7 @@ if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)
         include/excelexchange.h src/excelexchange.cpp
         include/excelcolumnsdialog.h src/excelcolumnsdialog.cpp
         include/notedelegate.h src/notedelegate.cpp
+        include/cli.h src/cli.cpp
     )
 # Define target properties for Android with Qt 6 as:
 #    set_property(TARGET modbusEdit APPEND PROPERTY QT_ANDROID_PACKAGE_SOURCE_DIR
@@ -77,6 +78,19 @@ else()
 endif()
 
 target_link_libraries(modbusEdit PRIVATE Qt${QT_VERSION_MAJOR}::Widgets Qt${QT_VERSION_MAJOR}::CorePrivate)
+
+# Консольный вариант режима командной строки для скриптов и агентов.
+# Код тот же (Cli::run + OutFileGenerator), отличается только подсистема Windows:
+# modbusEdit.exe - GUI-приложение, и PowerShell/cmd не ждут его завершения,
+# а modbusEdit-cli.exe - консольное, код выхода и вывод доступны сразу.
+add_executable(modbusEdit-cli
+    src/cli_main.cpp
+    include/cli.h src/cli.cpp
+    include/outfilegenerator.h src/outfilegenerator.cpp
+    include/jsonprofilemanager.h src/jsonprofilemanager.cpp
+    include/constants.h
+)
+target_link_libraries(modbusEdit-cli PRIVATE Qt${QT_VERSION_MAJOR}::Widgets)
 
 # Qt for iOS sets MACOSX_BUNDLE_GUI_IDENTIFIER automatically since Qt 6.1.
 # If you are developing for iOS or macOS you should consider setting an
@@ -115,8 +129,9 @@ add_custom_target(deploy_release ALL
     COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/deploy.bat
             "$<TARGET_FILE:modbusEdit>"
             "${_qt_bin_dir}"
+            "$<TARGET_FILE:modbusEdit-cli>"
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     COMMENT "Deploying modbusEdit to Release folder..."
     VERBATIM
 )
-add_dependencies(deploy_release modbusEdit)
+add_dependencies(deploy_release modbusEdit modbusEdit-cli)

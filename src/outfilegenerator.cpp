@@ -29,8 +29,50 @@ bool OutFileGenerator::setGenerationPath() {
     return true;
 }
 
+// Ищет в существующем выходном файле ручную шапку: всё от начала файла до строки
+// #include "MBedit.h" включительно. Байты шапки сохраняются как есть (кодировку
+// не трогаем), только CRLF приводится к LF - при записи в текстовом режиме
+// переводы строк снова станут системными.
+// Если файла или строки #include нет - header остаётся пустым (будет
+// стандартная шапка) и выставляется предупреждение. false - только при ошибке чтения.
+bool OutFileGenerator::readKeptHeader(QByteArray& header) {
+    header.clear();
+
+    QFile oldFile(currentGenFilePath);
+    if (!oldFile.exists()) {
+        lastWarning = QString("Файл %1 не существует - записана стандартная шапка").arg(currentGenFilePath);
+        return true;
+    }
+    if (!oldFile.open(QIODevice::ReadOnly)) {
+        setError(QString("Не удалось прочитать шапку из файла: %1\nОшибка: %2").arg(currentGenFilePath, oldFile.errorString()));
+        return false;
+    }
+    const QByteArray oldContent = oldFile.readAll();
+    oldFile.close();
+
+    const QByteArray includeLine = "#include \"MBedit.h\"";
+    const qsizetype includePos = oldContent.indexOf(includeLine);
+    if (includePos < 0) {
+        lastWarning = QString("В файле %1 нет строки %2 - записана стандартная шапка")
+                          .arg(currentGenFilePath, QString::fromLatin1(includeLine));
+        return true;
+    }
+
+    const qsizetype lineEnd = oldContent.indexOf('\n', includePos);
+    header = (lineEnd < 0) ? oldContent + '\n' : oldContent.left(lineEnd + 1);
+    header.replace("\r\n", "\n");
+    return true;
+}
+
 bool OutFileGenerator::generate(const QJsonArray& data, const QJsonArray& baseValues) {
     lastError.clear();
+    lastWarning.clear();
+
+    // Шапку старого файла читаем до того, как файл будет перезаписан
+    QByteArray keptHeader;
+    if (keepHeader && !readKeptHeader(keptHeader)) {
+        return false;
+    }
 
     QFile file(currentGenFilePath);
     if(!file.open(QIODevice::WriteOnly | QIODevice::Text)){
@@ -42,7 +84,11 @@ bool OutFileGenerator::generate(const QJsonArray& data, const QJsonArray& baseVa
     QTextStream out(&output);
     try{
         //TODO: coils и DI тоже сделать
-        out << "//The file was generated automatically.\n#include \"MBedit.h\"\n\n"; //Раскоментить чтобы обычные файлы генерировать
+        if (keptHeader.isEmpty()) {
+            out << "//The file was generated automatically.\n#include \"MBedit.h\"\n\n"; //Раскоментить чтобы обычные файлы генерировать
+        } else {
+            out << "\n"; // Шапка (до #include включительно) пишется из старого файла, после неё пустая строка
+        }
 
         //Формируем функцию на чтение для RW (Holding Registers RW)
         out << funcHandlerGen("MBhandlerHR_R", {Constants::AccessType::READ_WRITE, Constants::AccessType::READ_WRITE_IN_STOP, Constants::AccessType::READ_WRITE_READ_ONLY}, data, baseValues, FOR_READ);
@@ -67,7 +113,7 @@ bool OutFileGenerator::generate(const QJsonArray& data, const QJsonArray& baseVa
         out << "};\n";
         out << "\n";
 
-        if (!writeGeneratedText(file, output)) {
+        if (!writeGeneratedText(file, keptHeader, output)) {
             file.close();
             return false;
         }
@@ -81,16 +127,17 @@ bool OutFileGenerator::generate(const QJsonArray& data, const QJsonArray& baseVa
     return true;
 }
 
-bool OutFileGenerator::writeGeneratedText(QFile& file, const QString& text) {
-    QByteArray encodedText;
+bool OutFileGenerator::writeGeneratedText(QFile& file, const QByteArray& rawPrefix, const QString& text) {
+    // rawPrefix - уже готовые байты (сохранённая шапка), их не перекодируем
+    QByteArray encodedText = rawPrefix;
 
     if (outputEncoding == OutputEncoding::Utf8) {
         // UTF-8 оставляем кодировкой по умолчанию для совместимости с текущим поведением программы.
-        encodedText = text.toUtf8();
+        encodedText += text.toUtf8();
     } else {
         // CP1251 кодируем сами: в Qt 6 именованный кодировщик windows-1251
         // может быть недоступен в конкретной сборке Qt.
-        encodedText = encodeCp1251(text);
+        encodedText += encodeCp1251(text);
     }
 
     qint64 bytesWritten = file.write(encodedText);

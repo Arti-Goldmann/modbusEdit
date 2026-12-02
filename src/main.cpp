@@ -1,10 +1,16 @@
 #include "mainwindow.h"
+#include "cli.h"
 
 #include <QApplication>
 #include <QPalette>
 
 int main(int argc, char *argv[])
 {
+    // С аргументами командной строки (--generate, --help ...) работаем без окна
+    if (Cli::isCliInvocation(argc, argv)) {
+        return Cli::run(argc, argv);
+    }
+
     QApplication a(argc, argv);
 
     QApplication::setStyle("Fusion");  // Использовать стиль Fusion вместо системного

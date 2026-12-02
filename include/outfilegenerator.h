@@ -32,16 +32,26 @@ public:
     QString restoreLastGenFilePath();
     bool hasActiveGenFile() const { return !currentGenFilePath.isEmpty(); }
     void setOutputEncoding(OutputEncoding encoding) { outputEncoding = encoding; }
+    // Явно задать путь выходного файла (режим командной строки)
+    void setGenFilePath(const QString& path) { currentGenFilePath = path; }
+    // Сохранять ручную шапку существующего выходного файла: всё от начала файла
+    // до строки #include "MBedit.h" включительно переносится в новый файл как есть
+    void setKeepHeader(bool keep) { keepHeader = keep; }
+    // Предупреждение последней генерации (сама генерация при этом успешна)
+    QString getLastWarning() const { return lastWarning; }
 
     bool generate(const QJsonArray& data, const QJsonArray& baseValues);
 private:
     QWidget* parent;
     QString lastError;
+    QString lastWarning;
     QString currentGenFilePath;
     OutputEncoding outputEncoding = OutputEncoding::Utf8;
+    bool keepHeader = false;
     QString getLastDirectory() const;
     void saveLastDirectory(const QString& path);
-    bool writeGeneratedText(QFile& file, const QString& text);
+    bool readKeptHeader(QByteArray& header);
+    bool writeGeneratedText(QFile& file, const QByteArray& rawPrefix, const QString& text);
     QByteArray encodeCp1251(const QString& text) const;
 
     typedef enum {
